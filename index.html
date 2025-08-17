@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnonTalk Demo</title>
+<style>
+body{margin:0;font-family:sans-serif;
+background: linear-gradient(135deg, #f5f7fa, #c3cfe2);}
+.app-container{max-width:500px;margin:0 auto;background:white;min-height:100vh;padding:10px;border-radius:10px;}
+.tabs{display:flex;position:sticky;top:0;background:white;border-radius:10px;}
+.tab{flex:1;padding:15px;text-align:center;cursor:pointer;border-bottom:2px solid transparent;}
+.tab.active{border-bottom:2px solid #667eea;color:#667eea;font-weight:600;}
+.tab-content{display:none;padding:15px;}
+.tab-content.active{display:block;}
+.post{border:1px solid #ddd;padding:10px;margin-bottom:10px;border-radius:10px;position:relative;background:white;box-shadow:0 2px 6px rgba(0,0,0,0.1);}
+.post img, .post video{width:100%;border-radius:10px;cursor:pointer;}
+.heart{position:absolute;font-size:50px;color:red;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);animation:pop 0.8s forwards;pointer-events:none;}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(0);opacity:0}50%{transform:translate(-50%,-50%) scale(1.2);opacity:1}100%{transform:translate(-50%,-50%) scale(0);opacity:0}}
+.action-btn{margin-right:10px;cursor:pointer;}
+.comment-box{margin-top:10px;}
+.comment{font-size:14px;border-top:1px solid #eee;padding:5px 0;}
+input,textarea{width:100%;padding:8px;margin-bottom:10px;border-radius:5px;border:1px solid #ccc;}
+button{padding:10px 15px;background:#667eea;color:white;border:none;border-radius:5px;cursor:pointer;}
+.post-preview{border:1px solid #ccc;border-radius:10px;padding:10px;margin-bottom:10px;background:#fafafa;box-shadow:0 2px 5px rgba(0,0,0,0.1);}
+.post-preview img, .post-preview video{width:100%;border-radius:8px;}
+</style>
+</head>
+<body>
+<div class="app-container">
+<div class="tabs">
+<div class="tab active" onclick="switchTab('feed')">Feed</div>
+<div class="tab" onclick="switchTab('photos')">Photos</div>
+<div class="tab" onclick="switchTab('hot')">Hot</div>
+<div class="tab" onclick="switchTab('create')">Create</div>
+</div>
+
+<div id="feed" class="tab-content active"></div>
+<div id="photos" class="tab-content"></div>
+<div id="hot" class="tab-content"></div>
+<div id="create" class="tab-content">
+<input type="file" id="media" accept="image/*,video/*"><br>
+<input type="text" id="title" placeholder="Post title"><br>
+<textarea id="content" placeholder="Write something..."></textarea><br>
+<div id="preview-container"></div>
+<button onclick="createPost()">Post</button>
+</div>
+</div>
+
+<script>
+// Sample posts
+let posts=[
+{id:1,title:'Beautiful Sunset',content:'Look at this sunset!',media:'https://via.placeholder.com/400',type:'image',likes:0,comments:[],time:'2h ago'},
+{id:2,title:'My Video',content:'Check this video',media:'https://www.w3schools.com/html/mov_bbb.mp4',type:'video',likes:0,comments:[],time:'1h ago'}
+];
+
+function renderPosts(){
+    let feed=document.getElementById('feed');
+    feed.innerHTML='';
+    posts.forEach(p=>{
+        let div=document.createElement('div');
+        div.className='post';
+        let mediaHTML='';
+        if(p.type==='image') mediaHTML=`<img src="${p.media}" ondblclick="doubleTap(${p.id},this)">`;
+        if(p.type==='video') mediaHTML=`<video controls controlsList="nodownload" ondblclick="doubleTap(${p.id},this)"><source src="${p.media}"></video>`;
+        div.innerHTML=`
+        <h3>${p.title}</h3>
+        <p>${p.content}</p>
+        <div class="media-container">${mediaHTML}</div>
+        <div>
+        <span class="action-btn" onclick="likePost(${p.id},this)">❤️ ${p.likes}</span>
+        <span class="action-btn" onclick="addComment(${p.id})">💬 Comment</span>
+        </div>
+        <div class="comment-box" id="comments-${p.id}">
+        ${p.comments.map(c=>`<div class="comment">${c}</div>`).join('')}
+        </div>
+        `;
+        feed.appendChild(div);
+    });
+
+    // Photos tab: sirf images
+    document.getElementById('photos').innerHTML = posts
+        .filter(p => p.type === 'image')
+        .map(p => `<div class="post"><img src="${p.media}" ondblclick="doubleTap(${p.id},this)"><h4>${p.title}</h4></div>`).join('');
+
+    // Hot tab: most liked
+    document.getElementById('hot').innerHTML = posts
+        .sort((a,b)=>b.likes-a.likes)
+        .map(p => `<div class="post">
+            ${p.type==='image'?`<img src="${p.media}">`:`<video controls controlsList="nodownload"><source src="${p.media}"></video>`}
+            <h4>${p.title} ❤️${p.likes}</h4>
+        </div>`).join('');
+}
+renderPosts();
+
+function switchTab(tab){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    document.querySelector(`.tab[onclick="switchTab('${tab}')"]`).classList.add('active');
+    document.getElementById(tab).classList.add('active');
+}
+
+function likePost(id,btn){
+    let post=posts.find(p=>p.id===id);
+    post.likes++;
+    renderPosts();
+}
+
+function doubleTap(id,el){
+    let heart=document.createElement('div');
+    heart.className='heart';
+    heart.innerHTML='❤️';
+    el.parentElement.appendChild(heart);
+    let post=posts.find(p=>p.id===id);
+    post.likes++;
+    renderPosts();
+    setTimeout(()=>heart.remove(),800);
+}
+
+function addComment(id){
+    let comment=prompt('Enter your comment:');
+    if(comment){
+        let post=posts.find(p=>p.id===id);
+        post.comments.push(comment);
+        renderPosts();
+    }
+}
+
+function createPost(){
+    let title=document.getElementById('title').value;
+    let content=document.getElementById('content').value;
+    let mediaInput=document.getElementById('media');
+    if(!title && !content && mediaInput.files.length===0){alert('Please add content'); return;}
+    let type='text';
+    let media='';
+    if(mediaInput.files.length>0){
+        type=mediaInput.files[0].type.includes('video')?'video':'image';
+        media=URL.createObjectURL(mediaInput.files[0]);
+    }
+    posts.unshift({id:Date.now(),title,content,media,type,likes:0,comments:[],time:'Just now'});
+    document.getElementById('title').value='';
+    document.getElementById('content').value='';
+    mediaInput.value='';
+    document.getElementById('preview-container').innerHTML='';
+    renderPosts();
+    switchTab('feed');
+    alert('Post created!');
+}
+
+// Media preview for create tab
+document.getElementById('media').onchange=function(event){
+    let file=event.target.files[0];
+    if(!file) return;
+    let preview=document.getElementById('preview-container');
+    preview.innerHTML='';
+    let type=file.type.includes('video')?'video':'image';
+    let url=URL.createObjectURL(file);
+    let div=document.createElement('div');
+    div.className='post-preview';
+    div.innerHTML=type==='image'?`<img src="${url}">`:`<video controls controlsList="nodownload"><source src="${url}"></video>`;
+    preview.appendChild(div);
+};
+</script>
+</body>
+</html>
